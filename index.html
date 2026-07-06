@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🕐 照片指针时钟 · 全指针上传版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #1a1a2e;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            color: #e0e0e0;
+            padding: 20px;
+        }
+        .main-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            width: 100%;
+            max-width: 580px;
+        }
+
+        /* ── 上传区域 ── */
+        .upload-row {
+            display: flex;
+            gap: 12px;
+            width: 100%;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .upload-card {
+            flex: 1;
+            min-width: 110px;
+            max-width: 180px;
+            background: #1e2a3a;
+            border: 2px dashed #3a4a5a;
+            border-radius: 16px;
+            padding: 14px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            position: relative;
+            overflow: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .upload-card:hover {
+            border-color: #6a8aaa;
+            background: #243040;
+            box-shadow: 0 0 20px rgba(100, 150, 200, 0.15);
+        }
+        .upload-card.drag-over {
+            border-color: #f0a050 !important;
+            background: #2a3025 !important;
+            box-shadow: 0 0 30px rgba(240, 160, 80, 0.3) !important;
+            transform: scale(1.02);
+        }
+        .upload-card.has-image {
+            border-color: #50a060;
+            border-style: solid;
+            background: #1a2a1e;
+            cursor: default;
+        }
+        .upload-icon {
+            font-size: 1.6rem;
+            line-height: 1;
+            transition: transform 0.3s;
+        }
+        .upload-card:hover .upload-icon {
+            transform: translateY(-3px);
+        }
+        .upload-label {
+            font-weight: 600;
+            font-size: 0.8rem;
+            color: #c0c8d0;
+            letter-spacing: 0.3px;
+        }
+        .upload-hint {
+            font-size: 0.65rem;
+            color: #6a7a8a;
+            text-align: center;
+            line-height: 1.4;
+        }
+        .preview-thumb {
+            width: 55px;
+            height: 55px;
+            border-radius: 10px;
+            object-fit: cover;
+            border: 2px solid #50a060;
+            display: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+        .upload-card.has-image .preview-thumb {
+            display: block;
+        }
+        .upload-card.has-image .upload-icon,
+        .upload-card.has-image .upload-hint {
+            display: none;
+        }
+        .upload-card.has-image .upload-label {
+            color: #80c890;
+        }
+        .file-name {
+            font-size: 0.62rem;
+            color: #80c890;
+            text-align: center;
+            word-break: break-all;
+            max-width: 100%;
+            display: none;
+        }
+        .upload-card.has-image .file-name {
+            display: block;
+        }
+        .clear-btn {
+            position: absolute;
+            top: 6px;
+            right: 8px;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: rgba(200, 60, 60, 0.8);
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            font-size: 0.7rem;
+            line-height: 22px;
+            text-align: center;
+            display: none;
+            z-index: 2;
+            transition: all 0.2s;
+        }
+        .clear-btn:hover {
+            background: rgba(220, 50, 50, 1);
+            transform: scale(1.15);
+        }
+        .upload-card.has-image .clear-btn {
+            display: block;
+        }
+        .file-input {
+            display: none;
+        }
+
+        /* ── 时钟包装 ── */
+        .clock-wrapper {
+            background: #16213e;
+            border-radius: 24px;
+            padding: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            border: 1px solid #2a2a40;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        canvas {
+            display: block;
+            border-radius: 50%;
+            max-width: 90vw;
+            height: auto;
+            box-shadow: 0 0 35px rgba(0, 0, 0, 0.35);
+        }
+
+        /* ── 状态栏 ── */
+        .status {
+            margin-top: 16px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+            font-size: 0.75rem;
+            color: #a0a0b8;
+        }
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(255, 255, 255, 0.04);
+            padding: 4px 10px;
+            border-radius: 18px;
+        }
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .dot.default {
+            background: #6a8a9a;
+        }
+        .dot.custom {
+            background: #50a060;
+            box-shadow: 0 0 6px #50a060;
+        }
+        .dot.second-default {
+            background: #d04040;
+            box-shadow: 0 0 4px #d04040;
+        }
+        .dot.second-custom {
+            background: #e08040;
+            box-shadow: 0 0 6px #e08040;
+        }
+
+        /* ── 提示 ── */
+        .tip {
+            margin-top: 8px;
+            font-size: 0.68rem;
+            color: #6a7a8a;
+            text-align: center;
+            max-width: 500px;
+            line-height: 1.6;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 8px 14px;
+            border-radius: 10px;
+            border-left: 3px solid rgba(240, 160, 80, 0.3);
+        }
+        .tip strong {
+            color: #c0a060;
+        }
+
+        @media (max-width: 500px) {
+            .main-container {
+                gap: 12px;
+            }
+            .upload-row {
+                gap: 8px;
+            }
+            .upload-card {
+                min-width: 90px;
+                padding: 10px 8px;
+                border-radius: 12px;
+                gap: 6px;
+            }
+            .upload-icon {
+                font-size: 1.2rem;
+            }
+            .upload-label {
+                font-size: 0.7rem;
+            }
+            .upload-hint {
+                font-size: 0.6rem;
+            }
+            .preview-thumb {
+                width: 40px;
+                height: 40px;
+                border-radius: 8px;
+            }
+            .clock-wrapper {
+                padding: 10px;
+                border-radius: 16px;
+            }
+            canvas {
+                max-width: 94vw;
+            }
+            .status {
+                gap: 5px;
+                font-size: 0.65rem;
+            }
+            .status-item {
+                padding: 3px 7px;
+            }
+            .tip {
+                font-size: 0.6rem;
+                padding: 6px 10px;
+            }
+            .clear-btn {
+                width: 18px;
+                height: 18px;
+                font-size: 0.6rem;
+                line-height: 18px;
+                top: 4px;
+                right: 5px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <!-- ── 上传区域：三根指针 ── -->
+        <div class="upload-row">
+            <!-- 时针上传卡片 -->
+            <div class="upload-card" id="hourCard" title="点击或拖拽上传时针图片">
+                <span class="upload-icon">🕐</span>
+                <span class="upload-label">时针</span>
+                <span class="upload-hint">点击/拖拽</span>
+                <img class="preview-thumb" id="hourPreview" alt="时针预览">
+                <span class="file-name" id="hourFileName"></span>
+                <button class="clear-btn" id="hourClearBtn" title="清除时针图片">✕</button>
+                <input type="file" class="file-input" id="hourFileInput" accept="image/*">
+            </div>
+
+            <!-- 分针上传卡片 -->
+            <div class="upload-card" id="minuteCard" title="点击或拖拽上传分针图片">
+                <span class="upload-icon">🕑</span>
+                <span class="upload-label">分针</span>
+                <span class="upload-hint">点击/拖拽</span>
+                <img class="preview-thumb" id="minutePreview" alt="分针预览">
+                <span class="file-name" id="minuteFileName"></span>
+                <button class="clear-btn" id="minuteClearBtn" title="清除分针图片">✕</button>
+                <input type="file" class="file-input" id="minuteFileInput" accept="image/*">
+            </div>
+
+            <!-- 秒针上传卡片 -->
+            <div class="upload-card" id="secondCard" title="点击或拖拽上传秒针图片">
+                <span class="upload-icon">🕒</span>
+                <span class="upload-label">秒针</span>
+                <span class="upload-hint">点击/拖拽</span>
+                <img class="preview-thumb" id="secondPreview" alt="秒针预览">
+                <span class="file-name" id="secondFileName"></span>
+                <button class="clear-btn" id="secondClearBtn" title="清除秒针图片">✕</button>
+                <input type="file" class="file-input" id="secondFileInput" accept="image/*">
+            </div>
+        </div>
+
+        <!-- ── 时钟 ── -->
+        <div class="clock-wrapper">
+            <canvas id="clockCanvas" width="400" height="400" aria-label="照片指针时钟 · 全指针上传版"></canvas>
+            <div class="status">
+                <div class="status-item">
+                    <span class="dot default" id="hourDot"></span>
+                    <span id="hourText">时针：默认</span>
+                </div>
+                <div class="status-item">
+                    <span class="dot default" id="minuteDot"></span>
+                    <span id="minuteText">分针：默认</span>
+                </div>
+                <div class="status-item">
+                    <span class="dot second-default" id="secondDot"></span>
+                    <span id="secondText">秒针：默认</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── 提示 ── -->
+        <div class="tip">
+            💡 <strong>上传图片后</strong>，对应指针将使用图片平铺填充 · 后部90%完整+前端10%收窄为尖头<br>
+            支持 <strong>点击上传</strong> 或 <strong>拖拽文件</strong> 到卡片区域 · 点击 ✕ 可恢复默认指针
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const canvas = document.getElementById('clockCanvas');
+            const ctx = canvas.getContext('2d');
+            const W = canvas.width,
+                H = canvas.height;
+            const cx = W / 2,
+                cy = H / 2;
+            const radius = 170;
+
+            // ─── DOM元素 ───
+            const hourCard = document.getElementById('hourCard');
+            const minuteCard = document.getElementById('minuteCard');
+            const secondCard = document.getElementById('secondCard');
+            const hourFileInput = document.getElementById('hourFileInput');
+            const minuteFileInput = document.getElementById('minuteFileInput');
+            const secondFileInput = document.getElementById('secondFileInput');
+            const hourPreview = document.getElementById('hourPreview');
+            const minutePreview = document.getElementById('minutePreview');
+            const secondPreview = document.getElementById('secondPreview');
+            const hourFileName = document.getElementById('hourFileName');
+            const minuteFileName = document.getElementById('minuteFileName');
+            const secondFileName = document.getElementById('secondFileName');
+            const hourClearBtn = document.getElementById('hourClearBtn');
+            const minuteClearBtn = document.getElementById('minuteClearBtn');
+            const secondClearBtn = document.getElementById('secondClearBtn');
+            const hourDot = document.getElementById('hourDot');
+            const hourText = document.getElementById('hourText');
+            const minuteDot = document.getElementById('minuteDot');
+            const minuteText = document.getElementById('minuteText');
+            const secondDot = document.getElementById('secondDot');
+            const secondText = document.getElementById('secondText');
+
+            // ─── 指针图片变量（null=使用默认样式） ───
+            let hourImg = null;
+            let minuteImg = null;
+            let secondImg = null;
+
+            // ─── 指针参数 ───
+            const HOUR_LENGTH = radius * 0.62;
+            const HOUR_BACK_Y = 8;
+            const HOUR_TAPER_RATIO = 0.10;
+            const HOUR_TIP_WIDTH = 4;
+            const HOUR_MAX_BODY_WIDTH = radius * 0.35;
+
+            const MINUTE_LENGTH = radius * 0.82;
+            const MINUTE_BACK_Y = 6;
+            const MINUTE_TAPER_RATIO = 0.10;
+            const MINUTE_TIP_WIDTH = 2.5;
+            const MINUTE_MAX_BODY_WIDTH = radius * 0.25;
+
+            const SECOND_LENGTH = radius * 0.88;
+            const SECOND_BACK_Y = 10;
+            const SECOND_TAPER_RATIO = 0.10;
+            const SECOND_TIP_WIDTH = 2;
+            const SECOND_MAX_BODY_WIDTH = radius * 0.14;
+
+            // ─── 创建温度计指针clip路径 ───
+            function createThermometerPath(ctx, totalLen, bodyWidth, tipWidth, backY, taperRatio) {
+                const halfBody = bodyWidth / 2;
+                const halfTip = tipWidth / 2;
+                const y0 = backY;
+                const y1 = -totalLen * (1 - taperRatio);
+                const y2 = -totalLen;
+                ctx.beginPath();
+                ctx.moveTo(halfBody, y0);
+                ctx.lineTo(halfBody, y1);
+                ctx.lineTo(halfTip, y2);
+                ctx.lineTo(-halfTip, y2);
+                ctx.lineTo(-halfBody, y1);
+                ctx.lineTo(-halfBody, y0);
+                ctx.closePath();
+            }
+
+            // ─── 绘制照片指针（平铺模式） ───
+            function drawPhotoHand(ctx, img, totalLen, backY, taperRatio, tipWidth, maxBodyWidth) {
+                if (!img || !img.complete || img.naturalWidth === 0) return false;
+
+                const bodyWidth = maxBodyWidth;
+                const halfBody = bodyWidth / 2;
+                const bboxX = -halfBody;
+                const bboxY = -totalLen;
+                const bboxW = bodyWidth;
+                const bboxH = totalLen + backY;
+
+                ctx.save();
+
+                // clip到指针形状
+                createThermometerPath(ctx, totalLen, bodyWidth, tipWidth, backY, taperRatio);
+                ctx.clip();
+
+                // 深色托底
+                ctx.fillStyle = 'rgba(20, 15, 10, 0.5)';
+                ctx.fillRect(bboxX, bboxY, bboxW, bboxH);
+
+                // 等比缩小图片，宽度=指针体宽，作为tile单元
+                const tileW = bodyWidth;
+                const tileH = bodyWidth * (img.naturalHeight / img.naturalWidth);
+                const offscreen = document.createElement('canvas');
+                offscreen.width = tileW;
+                offscreen.height = tileH;
+                const octx = offscreen.getContext('2d');
+                octx.drawImage(img, 0, 0, tileW, tileH);
+
+                // 用缩小后的tile创建平铺pattern
+                const pattern = ctx.createPattern(offscreen, 'repeat');
+                ctx.save();
+                ctx.translate(bboxX, bboxY);
+                ctx.fillStyle = pattern;
+                ctx.fillRect(0, 0, bboxW, bboxH);
+                ctx.restore();
+
+                // 亮色边框
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.lineWidth = 1.2;
+                ctx.lineJoin = 'round';
+                createThermometerPath(ctx, totalLen, bodyWidth, tipWidth, backY, taperRatio);
+                ctx.stroke();
+
+                // 尖端白色标记
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(0, -totalLen, tipWidth * 0.9, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
+                ctx.lineWidth = 0.6;
+                ctx.stroke();
+
+                ctx.restore();
+                return true;
+            }
+
+            // ─── 默认时针 ───
+            function drawDefaultHourHand(ctx, totalLen, backY, taperRatio, tipWidth, bodyWidth) {
+                ctx.save();
+                createThermometerPath(ctx, totalLen, bodyWidth, tipWidth, backY, taperRatio);
+                const grad = ctx.createLinearGradient(0, backY, 0, -totalLen);
+                grad.addColorStop(0, '#5a3a20');
+                grad.addColorStop(0.35, '#8b5a3a');
+                grad.addColorStop(0.7, '#c49560');
+                grad.addColorStop(1, '#e0b068');
+                ctx.fillStyle = grad;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+                ctx.lineWidth = 2;
+                ctx.lineJoin = 'round';
+                createThermometerPath(ctx, totalLen, bodyWidth, tipWidth, backY, taperRatio);
+                ctx.stroke();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(0, -totalLen, tipWidth * 0.85, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // ─── 默认分针 ───
+            function drawDefaultMinuteHand(ctx, totalLen, backY, taperRatio, tipWidth, bodyWidth) {
+                ctx.save();
+                createThermometerPath(ctx, totalLen, bodyWidth, tipWidth, backY, taperRatio);
+                const grad = ctx.createLinearGradient(0, backY, 0, -totalLen);
+                grad.addColorStop(0, '#2a2a3a');
+                grad.addColorStop(0.35, '#4a4a5a');
+                grad.addColorStop(0.7, '#8a8a9a');
+                grad.addColorStop(1, '#b8b8c8');
+                ctx.fillStyle = grad;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+                ctx.lineWidth = 1.8;
+                ctx.lineJoin = 'round';
+                createThermometerPath(ctx, totalLen, bodyWidth, tipWidth, backY, taperRatio);
+                ctx.stroke();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(0, -totalLen, tipWidth * 0.8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // ─── 默认秒针（红色温度计形状） ───
+            function drawDefaultSecondHand(ctx, totalLen, backY, taperRatio, tipWidth, bodyWidth) {
+                ctx.save();
+                createThermometerPath(ctx, totalLen, bodyWidth, tipWidth, backY, taperRatio);
+                const grad = ctx.createLinearGradient(0, backY, 0, -totalLen);
+                grad.addColorStop(0, '#8b2020');
+                grad.addColorStop(0.35, '#c03535');
+                grad.addColorStop(0.7, '#e04545');
+                grad.addColorStop(1, '#ff5858');
+                ctx.fillStyle = grad;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(80,0,0,0.5)';
+                ctx.lineWidth = 1.5;
+                ctx.lineJoin = 'round';
+                createThermometerPath(ctx, totalLen, bodyWidth, tipWidth, backY, taperRatio);
+                ctx.stroke();
+                // 尾部小圆点
+                ctx.fillStyle = '#d04040';
+                ctx.beginPath();
+                ctx.arc(0, backY - 1, bodyWidth * 0.35, 0, Math.PI * 2);
+                ctx.fill();
+                // 尖端白点
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(0, -totalLen, tipWidth * 0.8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // ─── 主绘制 ───
+            function drawClock(now) {
+                ctx.clearRect(0, 0, W, H);
+
+                const h = now.getHours();
+                const m = now.getMinutes();
+                const s = now.getSeconds();
+                const ms = now.getMilliseconds();
+
+                const sAngle = -Math.PI / 2 + (s + ms / 1000) * (Math.PI / 30);
+                const mAngle = -Math.PI / 2 + (m + s / 60 + ms / 60000) * (Math.PI / 30);
+                const hAngle = -Math.PI / 2 + ((h % 12) + m / 60 + s / 3600 + ms / 3600000) * (Math.PI / 6);
+
+                // 表盘阴影
+                ctx.save();
+                ctx.shadowColor = 'rgba(0,0,0,0.5)';
+                ctx.shadowBlur = 30;
+                ctx.shadowOffsetX = 8;
+                ctx.shadowOffsetY = 12;
+                ctx.fillStyle = '#f5f0e8';
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                // 表盘主体
+                const dialGrad = ctx.createRadialGradient(cx - 15, cy - 20, radius * 0.05, cx, cy, radius);
+                dialGrad.addColorStop(0, '#fffef9');
+                dialGrad.addColorStop(0.65, '#f5f0e5');
+                dialGrad.addColorStop(0.88, '#e8e0d5');
+                dialGrad.addColorStop(1, '#d5ccbe');
+                ctx.fillStyle = dialGrad;
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#c8b898';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius - 2, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // 刻度
+                for (let i = 0; i < 60; i++) {
+                    const ang = (i / 60) * Math.PI * 2 - Math.PI / 2;
+                    const isHour = i % 5 === 0;
+                    const outerR = radius - 8;
+                    const innerR = isHour ? radius - 28 : radius - 16;
+                    ctx.strokeStyle = isHour ? '#4a3a2a' : '#b0a090';
+                    ctx.lineWidth = isHour ? 2.5 : 1;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(cx + Math.cos(ang) * outerR, cy + Math.sin(ang) * outerR);
+                    ctx.lineTo(cx + Math.cos(ang) * innerR, cy + Math.sin(ang) * innerR);
+                    ctx.stroke();
+                }
+
+                // 数字
+                ctx.fillStyle = '#3a2a1a';
+                ctx.font = '600 15px "Segoe UI","PingFang SC","Microsoft YaHei"';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const numRadius = radius - 42;
+                for (let i = 1; i <= 12; i++) {
+                    const ang = (i / 12) * Math.PI * 2 - Math.PI / 2;
+                    const nx = cx + Math.cos(ang) * numRadius;
+                    const ny = cy + Math.sin(ang) * numRadius;
+                    ctx.fillText(i.toString(), nx, ny);
+                }
+
+                // 绘制指针
+                ctx.save();
+                ctx.translate(cx, cy);
+
+                // 时针
+                ctx.save();
+                ctx.rotate(hAngle);
+                let hourDrawn = false;
+                if (hourImg && hourImg.complete && hourImg.naturalWidth > 0) {
+                    hourDrawn = drawPhotoHand(ctx, hourImg, HOUR_LENGTH, HOUR_BACK_Y,
+                        HOUR_TAPER_RATIO, HOUR_TIP_WIDTH, HOUR_MAX_BODY_WIDTH);
+                }
+                if (!hourDrawn) {
+                    drawDefaultHourHand(ctx, HOUR_LENGTH, HOUR_BACK_Y,
+                        HOUR_TAPER_RATIO, HOUR_TIP_WIDTH, HOUR_MAX_BODY_WIDTH * 0.75);
+                }
+                ctx.restore();
+
+                // 分针
+                ctx.save();
+                ctx.rotate(mAngle);
+                let minuteDrawn = false;
+                if (minuteImg && minuteImg.complete && minuteImg.naturalWidth > 0) {
+                    minuteDrawn = drawPhotoHand(ctx, minuteImg, MINUTE_LENGTH, MINUTE_BACK_Y,
+                        MINUTE_TAPER_RATIO, MINUTE_TIP_WIDTH, MINUTE_MAX_BODY_WIDTH);
+                }
+                if (!minuteDrawn) {
+                    drawDefaultMinuteHand(ctx, MINUTE_LENGTH, MINUTE_BACK_Y,
+                        MINUTE_TAPER_RATIO, MINUTE_TIP_WIDTH, MINUTE_MAX_BODY_WIDTH * 0.75);
+                }
+                ctx.restore();
+
+                // 秒针
+                ctx.save();
+                ctx.rotate(sAngle);
+                let secondDrawn = false;
+                if (secondImg && secondImg.complete && secondImg.naturalWidth > 0) {
+                    secondDrawn = drawPhotoHand(ctx, secondImg, SECOND_LENGTH, SECOND_BACK_Y,
+                        SECOND_TAPER_RATIO, SECOND_TIP_WIDTH, SECOND_MAX_BODY_WIDTH);
+                }
+                if (!secondDrawn) {
+                    drawDefaultSecondHand(ctx, SECOND_LENGTH, SECOND_BACK_Y,
+                        SECOND_TAPER_RATIO, SECOND_TIP_WIDTH, SECOND_MAX_BODY_WIDTH * 0.8);
+                }
+                ctx.restore();
+
+                ctx.restore();
+
+                // 中心装饰
+                const cg1 = ctx.createRadialGradient(cx - 2, cy - 2, 2, cx, cy, radius * 0.08);
+                cg1.addColorStop(0, '#faf8f2');
+                cg1.addColorStop(0.5, '#e8dcc8');
+                cg1.addColorStop(1, '#c8b080');
+                ctx.fillStyle = cg1;
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius * 0.07, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                const cg2 = ctx.createRadialGradient(cx - 1, cy - 1, 1, cx, cy, radius * 0.035);
+                cg2.addColorStop(0, '#ffffff');
+                cg2.addColorStop(0.6, '#e0d0b0');
+                cg2.addColorStop(1, '#a08050');
+                ctx.fillStyle = cg2;
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius * 0.032, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+
+            // ─── 动画循环 ───
+            function animate() {
+                drawClock(new Date());
+                requestAnimationFrame(animate);
+            }
+
+            // ─── 处理图片上传 ───
+            function handleFileUpload(file, targetVar, previewEl, fileNameEl, cardEl, dotEl, textEl, label) {
+                if (!file || !file.type.startsWith('image/')) {
+                    alert('请选择图片文件（jpg、png、gif、webp等）');
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = new Image();
+                    img.onload = function() {
+                        if (targetVar === 'hour') {
+                            hourImg = img;
+                        } else if (targetVar === 'minute') {
+                            minuteImg = img;
+                        } else if (targetVar === 'second') {
+                            secondImg = img;
+                        }
+                        previewEl.src = e.target.result;
+                        previewEl.style.display = 'block';
+                        fileNameEl.textContent = file.name;
+                        cardEl.classList.add('has-image');
+                        if (targetVar === 'second') {
+                            dotEl.className = 'dot second-custom';
+                        } else {
+                            dotEl.className = 'dot custom';
+                        }
+                        textEl.textContent = label + '：已上传';
+                        console.log('✅ ' + label + '图片已上传: ' + file.name + ' (' + img.naturalWidth +
+                            'x' + img.naturalHeight + ')');
+                    };
+                    img.onerror = function() {
+                        alert('图片加载失败，请尝试其他图片');
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+
+            function clearUpload(targetVar, previewEl, fileNameEl, cardEl, dotEl, textEl, label) {
+                if (targetVar === 'hour') {
+                    hourImg = null;
+                    hourFileInput.value = '';
+                    dotEl.className = 'dot default';
+                } else if (targetVar === 'minute') {
+                    minuteImg = null;
+                    minuteFileInput.value = '';
+                    dotEl.className = 'dot default';
+                } else if (targetVar === 'second') {
+                    secondImg = null;
+                    secondFileInput.value = '';
+                    dotEl.className = 'dot second-default';
+                }
+                previewEl.src = '';
+                previewEl.style.display = 'none';
+                fileNameEl.textContent = '';
+                cardEl.classList.remove('has-image');
+                textEl.textContent = label + '：默认';
+                console.log('🗑 ' + label + '图片已清除，恢复默认指针');
+            }
+
+            // ─── 绑定上传事件 ───
+            function setupUploadCard(cardEl, fileInputEl, previewEl, fileNameEl, clearBtnEl,
+                dotEl, textEl, targetVar, label) {
+
+                cardEl.addEventListener('click', function(e) {
+                    if (e.target === clearBtnEl) return;
+                    if (cardEl.classList.contains('has-image')) return;
+                    fileInputEl.click();
+                });
+
+                fileInputEl.addEventListener('change', function(e) {
+                    if (e.target.files && e.target.files[0]) {
+                        handleFileUpload(e.target.files[0], targetVar, previewEl, fileNameEl,
+                            cardEl, dotEl, textEl, label);
+                    }
+                });
+
+                clearBtnEl.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    clearUpload(targetVar, previewEl, fileNameEl, cardEl, dotEl, textEl, label);
+                });
+
+                cardEl.addEventListener('dragover', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (!cardEl.classList.contains('has-image')) {
+                        cardEl.classList.add('drag-over');
+                    }
+                });
+
+                cardEl.addEventListener('dragleave', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    cardEl.classList.remove('drag-over');
+                });
+
+                cardEl.addEventListener('drop', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    cardEl.classList.remove('drag-over');
+                    if (cardEl.classList.contains('has-image')) return;
+                    const files = e.dataTransfer.files;
+                    if (files && files.length > 0) {
+                        handleFileUpload(files[0], targetVar, previewEl, fileNameEl,
+                            cardEl, dotEl, textEl, label);
+                    }
+                });
+            }
+
+            // ─── 初始化三张上传卡片 ───
+            setupUploadCard(hourCard, hourFileInput, hourPreview, hourFileName, hourClearBtn,
+                hourDot, hourText, 'hour', '时针');
+            setupUploadCard(minuteCard, minuteFileInput, minutePreview, minuteFileName, minuteClearBtn,
+                minuteDot, minuteText, 'minute', '分针');
+            setupUploadCard(secondCard, secondFileInput, secondPreview, secondFileName, secondClearBtn,
+                secondDot, secondText, 'second', '秒针');
+
+            // ─── 全局拖拽防止浏览器默认打开文件 ───
+            document.addEventListener('dragover', function(e) {
+                e.preventDefault();
+            });
+            document.addEventListener('drop', function(e) {
+                e.preventDefault();
+            });
+
+            // ─── 启动动画 ───
+            drawClock(new Date());
+            requestAnimationFrame(animate);
+            console.log('🕐 照片指针时钟就绪 · 全指针上传版 · 默认使用渐变指针');
+        })();
+    </script>
+</body>
+</html>
